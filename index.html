@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Winter Starlight · TikTok LIVE 圣诞 AR 互动礼物 Demo</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="app-shell">
+    <!-- 9:16 TikTok LIVE 舞台容器 -->
+    <div class="stage-frame" id="stageFrame">
+      <!-- 隐藏视频源（由 Canvas 镜像绘制以保证坐标与滤镜完全同步） -->
+      <video id="cameraVideo" playsinline autoplay muted></video>
+      <!-- 主渲染画布（60fps） -->
+      <canvas id="arCanvas"></canvas>
+
+      <!-- 顶部轻量状态栏 -->
+      <header class="hud-top">
+        <div class="brand-badge">
+          <span class="live-dot" id="liveDot"></span>
+          <span class="brand-title">Winter Starlight</span>
+        </div>
+
+        <button class="perf-pill" id="perfToggle" type="button" title="点击展开/收起性能监控">
+          <span id="fpsValue">-- FPS</span>
+        </button>
+      </header>
+
+      <!-- 可折叠性能监控面板 -->
+      <aside class="perf-drawer hidden" id="perfDrawer" aria-label="性能监控">
+        <div class="perf-row"><span>渲染帧率</span><strong id="hudFps">-- FPS</strong></div>
+        <div class="perf-row"><span>推理节流</span><strong id="hudInfer">20 Hz</strong></div>
+        <div class="perf-row"><span>活跃粒子</span><strong id="hudParticles">0</strong></div>
+        <div class="perf-row"><span>微笑置信度</span><strong id="hudSmile">0.00</strong></div>
+        <div class="perf-row"><span>张嘴置信度</span><strong id="hudJaw">0.00</strong></div>
+        <div class="perf-row"><span>当前状态</span><strong id="hudState">IDLE</strong></div>
+      </aside>
+
+      <!-- 中上部轻量交互提示胶囊 -->
+      <div class="prompt-pill" id="promptPill">
+        <span id="promptText">点击下方「开启摄像头」或直接体验模拟互动</span>
+      </div>
+
+      <!-- 启动/权限引导浮层 -->
+      <section class="start-overlay" id="startOverlay">
+        <div class="start-card">
+          <p class="start-kicker">TIKTOK LIVE AR GIFT DEMO</p>
+          <h1>香槟金午夜童话</h1>
+          <p class="start-desc">
+            <strong>微笑</strong> 唤醒落雪与 3D 圣诞礼盒舞台，<br />
+            <strong>张嘴</strong> 将主视觉圣诞树震碎为满屏星尘粒子，闭嘴丝滑聚合还原。
+          </p>
+          <div class="start-actions">
+            <button class="btn-primary" id="btnStartCamera" type="button">开启摄像头体验</button>
+            <button class="btn-secondary" id="btnStartDemo" type="button">无摄像头 · 模拟模式</button>
+          </div>
+          <p class="start-note" id="cameraErrorMsg"></p>
+        </div>
+      </section>
+
+      <!-- 底部极简控制条（支持实机与模拟无缝切换） -->
+      <footer class="hud-bottom hidden" id="hudBottom">
+        <div class="sim-controls">
+          <button class="chip-btn" id="btnSimSmile" type="button">😊 模拟微笑</button>
+          <button class="chip-btn" id="btnSimBurst" type="button">😮 张嘴炸裂</button>
+          <button class="chip-btn chip-ghost" id="btnReset" type="button">↺ 重置</button>
+        </div>
+        <button class="chip-btn chip-cam" id="btnToggleCamera" type="button">切换摄像头</button>
+      </footer>
+    </div>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
