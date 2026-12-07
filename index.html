@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Winter Starlight · TikTok LIVE 圣诞 AR 互动礼物 Demo</title>
+  <title>Merry Christmas · Winter Starlight AR Gift</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
@@ -45,17 +45,29 @@
       <!-- 启动/权限引导浮层 -->
       <section class="start-overlay" id="startOverlay">
         <div class="start-card">
-          <p class="start-kicker">TIKTOK LIVE AR GIFT DEMO</p>
-          <h1>香槟金午夜童话</h1>
+          <div class="seasonal-marks" aria-hidden="true">
+            <span class="seasonal-icon seasonal-icon-tree">
+              <span class="seasonal-glyph">🎄</span>
+            </span>
+            <span class="seasonal-icon seasonal-icon-snow">
+              <span class="seasonal-glyph">❄️</span>
+            </span>
+          </div>
+          <h1>Merry Christmas</h1>
           <p class="start-desc">
-            <strong>微笑</strong> 唤醒落雪与 3D 圣诞礼盒舞台，<br />
-            <strong>张嘴</strong> 将主视觉圣诞树震碎为满屏星尘粒子，闭嘴丝滑聚合还原。
+            <strong>微笑</strong> 唤醒落雪圣诞<br />
+            <strong>张嘴</strong> 触发圣诞礼物
           </p>
           <div class="start-actions">
-            <button class="btn-primary" id="btnStartCamera" type="button">开启摄像头体验</button>
+            <button class="btn-primary" id="btnStartCamera" type="button"><span>开启摄像头体验</span><span class="btn-arrow" aria-hidden="true">↗</span></button>
             <button class="btn-secondary" id="btnStartDemo" type="button">无摄像头 · 模拟模式</button>
           </div>
-          <p class="start-note" id="cameraErrorMsg"></p>
+          <p class="start-note" id="cameraErrorMsg" role="status"></p>
+          <div class="start-footer" aria-hidden="true">
+            <span>SMILE TO BEGIN</span>
+            <span class="footer-sparkle">✦</span>
+            <span>SHARE THE WONDER</span>
+          </div>
         </div>
       </section>
 
@@ -71,6 +83,6 @@
     </div>
   </main>
 
-  <script type="module" src="./app.js"></script>
+  <script src="./app.js"></script>
 </body>
 </html>
