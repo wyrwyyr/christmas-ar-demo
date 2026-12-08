@@ -61,7 +61,6 @@ giftVideo.src = "./assets/gift_vfx.mp4";
 giftVideo.loop = false;
 giftVideo.muted = true;
 giftVideo.playsInline = true;
-giftVideo.crossOrigin = "anonymous";
 giftVideo.preload = "auto";
 
 const burstVideo = document.createElement("video");
@@ -69,7 +68,6 @@ burstVideo.src = "./assets/burst_vfx.mp4";
 burstVideo.loop = false;
 burstVideo.muted = true;
 burstVideo.playsInline = true;
-burstVideo.crossOrigin = "anonymous";
 burstVideo.preload = "auto";
 burstVideo.playbackRate = 1.65;
 
@@ -413,40 +411,48 @@ function syncEffectVideoReadiness() {
   }
 }
 
+let mobileVideosPrimed = false;
+
 function playEffectVideo(video, readyKey, failedKey) {
   if (!app[readyKey] || app[failedKey]) return;
   try {
+    video.muted = true;
     const playPromise = video.play();
     if (playPromise?.catch) {
       playPromise.catch(() => {
-        app[failedKey] = true;
-        updatePrompt("⚠️ 圣诞视频播放受限，请刷新页面后重试");
+        updatePrompt("👆 轻触屏幕任意位置，即可激活圣诞特效视频");
       });
     }
   } catch (_) {
-    app[failedKey] = true;
-    updatePrompt("⚠️ 圣诞视频播放受限，请刷新页面后重试");
+    updatePrompt("👆 轻触屏幕任意位置，即可激活圣诞特效视频");
   }
 }
 
 function primeMobileEffectVideos() {
-  if (!isMobileViewport()) return;
+  if (mobileVideosPrimed) return;
+  mobileVideosPrimed = true;
 
-  // 在“开启摄像头”这个用户手势里预热静音视频，避免手机浏览器
-  // 等到表情触发时把 play() 当成非用户手势而拦截。
+  // 必须在用户点击手势的同步栈内（await 之前）预热静音视频，
+  // 且不能调用 video.load()，才能通过 iOS Safari / 微信内置浏览器的播放限制。
   for (const video of [giftVideo, burstVideo]) {
     try {
-      video.load();
+      video.muted = true;
       const playPromise = video.play();
       if (playPromise?.then) {
         playPromise
           .then(() => {
-            video.pause();
-            video.currentTime = 0;
+            if (app.state === STATE.IDLE) {
+              video.pause();
+              video.currentTime = 0;
+            }
           })
-          .catch(() => {});
+          .catch(() => {
+            mobileVideosPrimed = false;
+          });
       }
-    } catch (_) {}
+    } catch (_) {
+      mobileVideosPrimed = false;
+    }
   }
 }
 
@@ -587,16 +593,8 @@ function drawBackgroundAndAurora() {
     const canvasRatio = W / H;
     let drawW, drawH, offsetX, offsetY;
 
-    // 手机前置摄像头经常返回横向视频。桌面端继续保持原来的铺满裁切；
-    // 手机端缩小画面后居中，避免只看到一张贴脸的大特写。
-    const mobileScale = isMobileViewport() ? 0.62 : 1;
-
-    if (mobileScale < 1) {
-      drawH = H * mobileScale;
-      drawW = drawH * videoRatio;
-      offsetX = (W - drawW) * 0.5;
-      offsetY = (H - drawH) * 0.5;
-    } else if (videoRatio > canvasRatio) {
+    // 桌面端与移动端统一采用 100% 满屏 cover 裁切，消除上下留黑/留白空隙
+    if (videoRatio > canvasRatio) {
       drawH = H;
       drawW = H * videoRatio;
       offsetX = (W - drawW) * 0.5;
@@ -864,14 +862,18 @@ function resizeCanvas() {
 
 async function startCameraExperience() {
   DOM.cameraErrorMsg.textContent = "";
+  // 同步手势栈内第一时间解锁特效视频
+  primeMobileEffectVideos();
   try {
+    const videoConstraints = isMobileViewport()
+      ? { facingMode: "user", width: { ideal: 960 }, height: { ideal: 1280 } }
+      : { facingMode: "user", width: { ideal: 720 }, height: { ideal: 1280 } };
     const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "user", width: { ideal: 720 }, height: { ideal: 1280 } },
+      video: videoConstraints,
       audio: false,
     });
     DOM.video.srcObject = stream;
     await DOM.video.play();
-    primeMobileEffectVideos();
 
     app.cameraActive = true;
     app.demoMode = false;
@@ -909,6 +911,7 @@ function stopCamera() {
 }
 
 function startDemoExperience() {
+  primeMobileEffectVideos();
   stopCamera();
   app.demoMode = true;
   app.simSmile = true;
@@ -979,6 +982,15 @@ function bindEvents() {
   });
   burstVideo.addEventListener("ended", () => {
     if (app.state === STATE.PLAYING_BURST) triggerUnifiedExit();
+  });
+
+  DOM.stageFrame.addEventListener("pointerdown", () => {
+    primeMobileEffectVideos();
+    if (app.state === STATE.PLAYING_GIFT && giftVideo.paused) {
+      playEffectVideo(giftVideo, "giftReady", "giftVideoFailed");
+    } else if (app.state === STATE.PLAYING_BURST && burstVideo.paused) {
+      playEffectVideo(burstVideo, "burstReady", "burstVideoFailed");
+    }
   });
 
   DOM.perfToggle.addEventListener("click", () => {
