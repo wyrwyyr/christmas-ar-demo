@@ -73,6 +73,19 @@ burstVideo.crossOrigin = "anonymous";
 burstVideo.preload = "auto";
 burstVideo.playbackRate = 1.65;
 
+for (const effectVideo of [giftVideo, burstVideo]) {
+  effectVideo.setAttribute("playsinline", "");
+  effectVideo.setAttribute("webkit-playsinline", "");
+  effectVideo.setAttribute("muted", "");
+  effectVideo.setAttribute("preload", "auto");
+  effectVideo.style.position = "fixed";
+  effectVideo.style.width = "1px";
+  effectVideo.style.height = "1px";
+  effectVideo.style.opacity = "0.001";
+  effectVideo.style.pointerEvents = "none";
+  document.body.appendChild(effectVideo);
+}
+
 const app = {
   width: 540,
   height: 960,
@@ -286,6 +299,7 @@ function spawnBurstMicroSparks() {
 /* ==================== 3. 双视频状态机（快闪爆发 + 迅速同步渐隐） ==================== */
 
 function startGiftPlayback(now) {
+  syncEffectVideoReadiness();
   app.state = STATE.PLAYING_GIFT;
   app.playStartTime = now;
   app.exitProgress = 0;
@@ -300,7 +314,8 @@ function startGiftPlayback(now) {
     burstVideo.currentTime = 0;
   }
 
-  if (app.giftReady) {
+  if (app.giftReady || isEffectVideoReady(giftVideo)) {
+    app.giftReady = true;
     try {
       giftVideo.currentTime = 0;
       playEffectVideo(giftVideo, "giftReady", "giftVideoFailed");
@@ -374,6 +389,28 @@ function updatePrompt(text) {
 
 function isMobileViewport() {
   return window.matchMedia?.(MOBILE_VIEWPORT_QUERY).matches ?? false;
+}
+
+function isEffectVideoReady(video) {
+  return video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0;
+}
+
+function syncEffectVideoReadiness() {
+  if (!app.giftReady && isEffectVideoReady(giftVideo)) {
+    app.giftReady = true;
+    app.giftVideoFailed = false;
+    if (app.state === STATE.PLAYING_GIFT) {
+      playEffectVideo(giftVideo, "giftReady", "giftVideoFailed");
+      updatePrompt("✨ 圣诞礼遇演出中！“哇”一声张嘴，触发圣诞元素大迸发");
+    }
+  }
+  if (!app.burstReady && isEffectVideoReady(burstVideo)) {
+    app.burstReady = true;
+    app.burstVideoFailed = false;
+    if (app.state === STATE.PLAYING_BURST) {
+      playEffectVideo(burstVideo, "burstReady", "burstVideoFailed");
+    }
+  }
 }
 
 function playEffectVideo(video, readyKey, failedKey) {
@@ -552,7 +589,7 @@ function drawBackgroundAndAurora() {
 
     // 手机前置摄像头经常返回横向视频。桌面端继续保持原来的铺满裁切；
     // 手机端缩小画面后居中，避免只看到一张贴脸的大特写。
-    const mobileScale = isMobileViewport() && videoRatio > canvasRatio ? 0.78 : 1;
+    const mobileScale = isMobileViewport() ? 0.62 : 1;
 
     if (mobileScale < 1) {
       drawH = H * mobileScale;
@@ -604,6 +641,7 @@ function drawBackgroundAndAurora() {
 }
 
 function drawDualVideoLayers() {
+  syncEffectVideoReadiness();
   const W = app.width;
   const H = app.height;
 
@@ -627,8 +665,8 @@ function drawDualVideoLayers() {
     ctx.restore();
   };
 
-  if (app.giftReady) drawVideoScreen(giftVideo, app.giftAlpha);
-  if (app.burstReady) drawVideoScreen(burstVideo, app.burstAlpha);
+  if (app.giftReady || isEffectVideoReady(giftVideo)) drawVideoScreen(giftVideo, app.giftAlpha);
+  if (app.burstReady || isEffectVideoReady(burstVideo)) drawVideoScreen(burstVideo, app.burstAlpha);
 }
 
 function drawSparksAndSnow(timeSec) {
@@ -907,6 +945,7 @@ function bindEvents() {
     if (app.state === STATE.PLAYING_GIFT) {
       giftVideo.currentTime = 0;
       playEffectVideo(giftVideo, "giftReady", "giftVideoFailed");
+      updatePrompt("✨ 圣诞礼遇演出中！“哇”一声张嘴，触发圣诞元素大迸发");
     }
   };
   const markBurstReady = () => {
