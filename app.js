@@ -10,7 +10,6 @@
 const MEDIAPIPE_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const FACE_LANDMARKER_MODEL =
   "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
-const MOBILE_VIEWPORT_QUERY = "(max-width: 767px)";
 
 const STATE = {
   IDLE: "IDLE",
@@ -61,6 +60,7 @@ giftVideo.src = "./assets/gift_vfx.mp4";
 giftVideo.loop = false;
 giftVideo.muted = true;
 giftVideo.playsInline = true;
+giftVideo.crossOrigin = "anonymous";
 giftVideo.preload = "auto";
 
 const burstVideo = document.createElement("video");
@@ -68,21 +68,9 @@ burstVideo.src = "./assets/burst_vfx.mp4";
 burstVideo.loop = false;
 burstVideo.muted = true;
 burstVideo.playsInline = true;
+burstVideo.crossOrigin = "anonymous";
 burstVideo.preload = "auto";
 burstVideo.playbackRate = 1.65;
-
-for (const effectVideo of [giftVideo, burstVideo]) {
-  effectVideo.setAttribute("playsinline", "");
-  effectVideo.setAttribute("webkit-playsinline", "");
-  effectVideo.setAttribute("muted", "");
-  effectVideo.setAttribute("preload", "auto");
-  effectVideo.style.position = "fixed";
-  effectVideo.style.width = "1px";
-  effectVideo.style.height = "1px";
-  effectVideo.style.opacity = "0.001";
-  effectVideo.style.pointerEvents = "none";
-  document.body.appendChild(effectVideo);
-}
 
 const app = {
   width: 540,
@@ -108,8 +96,6 @@ const app = {
   faceCy: 0.40,
   giftReady: false,
   burstReady: false,
-  giftVideoFailed: false,
-  burstVideoFailed: false,
 
   state: STATE.IDLE,
   playStartTime: 0,
@@ -297,7 +283,6 @@ function spawnBurstMicroSparks() {
 /* ==================== 3. 双视频状态机（快闪爆发 + 迅速同步渐隐） ==================== */
 
 function startGiftPlayback(now) {
-  syncEffectVideoReadiness();
   app.state = STATE.PLAYING_GIFT;
   app.playStartTime = now;
   app.exitProgress = 0;
@@ -312,18 +297,14 @@ function startGiftPlayback(now) {
     burstVideo.currentTime = 0;
   }
 
-  if (app.giftReady || isEffectVideoReady(giftVideo)) {
-    app.giftReady = true;
+  if (app.giftReady) {
     try {
       giftVideo.currentTime = 0;
-      playEffectVideo(giftVideo, "giftReady", "giftVideoFailed");
+      giftVideo.play().catch(() => {});
     } catch (_) {}
     updatePrompt("✨ 圣诞礼遇演出中！“哇”一声张嘴，触发圣诞元素大迸发");
-  } else if (app.giftVideoFailed) {
-    updatePrompt("⚠️ 圣诞礼物视频无法播放，请刷新页面后重试");
   } else {
-    giftVideo.load();
-    updatePrompt("正在加载圣诞礼物效果…");
+    updatePrompt("⚠️ 请确认 assets/gift_vfx.mp4 与 burst_vfx.mp4 已放入");
   }
 }
 
@@ -339,7 +320,7 @@ function triggerBurstVideo(now) {
     try {
       burstVideo.playbackRate = 1.65;
       burstVideo.currentTime = 0;
-      playEffectVideo(burstVideo, "burstReady", "burstVideoFailed");
+      burstVideo.play().catch(() => {});
     } catch (_) {}
   }
 
@@ -382,77 +363,6 @@ function triggerUnifiedExit() {
 function updatePrompt(text) {
   if (DOM.promptText.textContent !== text) {
     DOM.promptText.textContent = text;
-  }
-}
-
-function isMobileViewport() {
-  return window.matchMedia?.(MOBILE_VIEWPORT_QUERY).matches ?? false;
-}
-
-function isEffectVideoReady(video) {
-  return video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0;
-}
-
-function syncEffectVideoReadiness() {
-  if (!app.giftReady && isEffectVideoReady(giftVideo)) {
-    app.giftReady = true;
-    app.giftVideoFailed = false;
-    if (app.state === STATE.PLAYING_GIFT) {
-      playEffectVideo(giftVideo, "giftReady", "giftVideoFailed");
-      updatePrompt("✨ 圣诞礼遇演出中！“哇”一声张嘴，触发圣诞元素大迸发");
-    }
-  }
-  if (!app.burstReady && isEffectVideoReady(burstVideo)) {
-    app.burstReady = true;
-    app.burstVideoFailed = false;
-    if (app.state === STATE.PLAYING_BURST) {
-      playEffectVideo(burstVideo, "burstReady", "burstVideoFailed");
-    }
-  }
-}
-
-let mobileVideosPrimed = false;
-
-function playEffectVideo(video, readyKey, failedKey) {
-  if (!app[readyKey] || app[failedKey]) return;
-  try {
-    video.muted = true;
-    const playPromise = video.play();
-    if (playPromise?.catch) {
-      playPromise.catch(() => {
-        updatePrompt("👆 轻触屏幕任意位置，即可激活圣诞特效视频");
-      });
-    }
-  } catch (_) {
-    updatePrompt("👆 轻触屏幕任意位置，即可激活圣诞特效视频");
-  }
-}
-
-function primeMobileEffectVideos() {
-  if (mobileVideosPrimed) return;
-  mobileVideosPrimed = true;
-
-  // 必须在用户点击手势的同步栈内（await 之前）预热静音视频，
-  // 且不能调用 video.load()，才能通过 iOS Safari / 微信内置浏览器的播放限制。
-  for (const video of [giftVideo, burstVideo]) {
-    try {
-      video.muted = true;
-      const playPromise = video.play();
-      if (playPromise?.then) {
-        playPromise
-          .then(() => {
-            if (app.state === STATE.IDLE) {
-              video.pause();
-              video.currentTime = 0;
-            }
-          })
-          .catch(() => {
-            mobileVideosPrimed = false;
-          });
-      }
-    } catch (_) {
-      mobileVideosPrimed = false;
-    }
   }
 }
 
@@ -593,7 +503,6 @@ function drawBackgroundAndAurora() {
     const canvasRatio = W / H;
     let drawW, drawH, offsetX, offsetY;
 
-    // 桌面端与移动端统一采用 100% 满屏 cover 裁切，消除上下留黑/留白空隙
     if (videoRatio > canvasRatio) {
       drawH = H;
       drawW = H * videoRatio;
@@ -639,7 +548,6 @@ function drawBackgroundAndAurora() {
 }
 
 function drawDualVideoLayers() {
-  syncEffectVideoReadiness();
   const W = app.width;
   const H = app.height;
 
@@ -663,8 +571,8 @@ function drawDualVideoLayers() {
     ctx.restore();
   };
 
-  if (app.giftReady || isEffectVideoReady(giftVideo)) drawVideoScreen(giftVideo, app.giftAlpha);
-  if (app.burstReady || isEffectVideoReady(burstVideo)) drawVideoScreen(burstVideo, app.burstAlpha);
+  if (app.giftReady) drawVideoScreen(giftVideo, app.giftAlpha);
+  if (app.burstReady) drawVideoScreen(burstVideo, app.burstAlpha);
 }
 
 function drawSparksAndSnow(timeSec) {
@@ -762,10 +670,7 @@ function render(now) {
   drawSparksAndSnow(timeSec);
 
   app.frameCount++;
-  // 手机端用更长的采样窗口，避免状态栏因短时抖动频繁跳数；
-  // 计算方式不变，桌面端仍使用原来的 400ms 窗口。
-  const fpsSampleWindow = isMobileViewport() ? 1000 : 400;
-  if (now - app.fpsLastSample >= fpsSampleWindow) {
+  if (now - app.fpsLastSample >= 400) {
     app.currentFps = Math.round((app.frameCount * 1000) / (now - app.fpsLastSample));
     app.frameCount = 0;
     app.fpsLastSample = now;
@@ -862,14 +767,9 @@ function resizeCanvas() {
 
 async function startCameraExperience() {
   DOM.cameraErrorMsg.textContent = "";
-  // 同步手势栈内第一时间解锁特效视频
-  primeMobileEffectVideos();
   try {
-    const videoConstraints = isMobileViewport()
-      ? { facingMode: "user", width: { ideal: 960 }, height: { ideal: 1280 } }
-      : { facingMode: "user", width: { ideal: 720 }, height: { ideal: 1280 } };
     const stream = await navigator.mediaDevices.getUserMedia({
-      video: videoConstraints,
+      video: { facingMode: "user", width: { ideal: 720 }, height: { ideal: 1280 } },
       audio: false,
     });
     DOM.video.srcObject = stream;
@@ -911,7 +811,6 @@ function stopCamera() {
 }
 
 function startDemoExperience() {
-  primeMobileEffectVideos();
   stopCamera();
   app.demoMode = true;
   app.simSmile = true;
@@ -937,60 +836,23 @@ function bindEvents() {
       if (app.burstReady) burstVideo.pause();
     } else {
       app.lastFrameTime = performance.now();
-      if (app.state === STATE.PLAYING_GIFT) playEffectVideo(giftVideo, "giftReady", "giftVideoFailed");
-      if (app.state === STATE.PLAYING_BURST) playEffectVideo(burstVideo, "burstReady", "burstVideoFailed");
+      if (app.state === STATE.PLAYING_GIFT && app.giftReady) giftVideo.play().catch(() => {});
+      if (app.state === STATE.PLAYING_BURST && app.burstReady) burstVideo.play().catch(() => {});
     }
   });
 
-  const markGiftReady = () => {
+  giftVideo.addEventListener("loadeddata", () => {
     app.giftReady = true;
-    app.giftVideoFailed = false;
-    if (app.state === STATE.PLAYING_GIFT) {
-      giftVideo.currentTime = 0;
-      playEffectVideo(giftVideo, "giftReady", "giftVideoFailed");
-      updatePrompt("✨ 圣诞礼遇演出中！“哇”一声张嘴，触发圣诞元素大迸发");
-    }
-  };
-  const markBurstReady = () => {
+  });
+  burstVideo.addEventListener("loadeddata", () => {
     app.burstReady = true;
-    app.burstVideoFailed = false;
-    if (app.state === STATE.PLAYING_BURST) {
-      burstVideo.currentTime = 0;
-      playEffectVideo(burstVideo, "burstReady", "burstVideoFailed");
-    }
-  };
-
-  giftVideo.addEventListener("loadeddata", markGiftReady);
-  giftVideo.addEventListener("canplay", markGiftReady);
-  giftVideo.addEventListener("error", () => {
-    app.giftVideoFailed = true;
   });
-  burstVideo.addEventListener("loadeddata", markBurstReady);
-  burstVideo.addEventListener("canplay", markBurstReady);
-  burstVideo.addEventListener("error", () => {
-    app.burstVideoFailed = true;
-  });
-
-  // 兼容缓存命中或 loadeddata 早于事件绑定的情况。
-  if (giftVideo.readyState >= 2) markGiftReady();
-  if (burstVideo.readyState >= 2) markBurstReady();
-  giftVideo.load();
-  burstVideo.load();
 
   giftVideo.addEventListener("ended", () => {
     if (app.state === STATE.PLAYING_GIFT) triggerUnifiedExit();
   });
   burstVideo.addEventListener("ended", () => {
     if (app.state === STATE.PLAYING_BURST) triggerUnifiedExit();
-  });
-
-  DOM.stageFrame.addEventListener("pointerdown", () => {
-    primeMobileEffectVideos();
-    if (app.state === STATE.PLAYING_GIFT && giftVideo.paused) {
-      playEffectVideo(giftVideo, "giftReady", "giftVideoFailed");
-    } else if (app.state === STATE.PLAYING_BURST && burstVideo.paused) {
-      playEffectVideo(burstVideo, "burstReady", "burstVideoFailed");
-    }
   });
 
   DOM.perfToggle.addEventListener("click", () => {
