@@ -73,18 +73,7 @@ burstVideo.crossOrigin = "anonymous";
 burstVideo.preload = "auto";
 burstVideo.playbackRate = 1.65;
 
-for (const effectVideo of [giftVideo, burstVideo]) {
-  effectVideo.setAttribute("playsinline", "");
-  effectVideo.setAttribute("webkit-playsinline", "");
-  effectVideo.setAttribute("muted", "");
-  effectVideo.setAttribute("preload", "auto");
-  effectVideo.style.position = "fixed";
-  effectVideo.style.width = "1px";
-  effectVideo.style.height = "1px";
-  effectVideo.style.opacity = "0.001";
-  effectVideo.style.pointerEvents = "none";
-  document.body.appendChild(effectVideo);
-}
+
 
 const app = {
   width: 540,
@@ -416,16 +405,16 @@ function syncEffectVideoReadiness() {
 function playEffectVideo(video, readyKey, failedKey) {
   if (!app[readyKey] || app[failedKey]) return;
   try {
+    video.muted = true;
     const playPromise = video.play();
     if (playPromise?.catch) {
-      playPromise.catch(() => {
-        app[failedKey] = true;
-        updatePrompt("⚠️ 圣诞视频播放受限，请刷新页面后重试");
+      playPromise.catch((err) => {
+        if (err && err.name === "AbortError") return;
+        console.warn("特效视频播放受限:", err);
       });
     }
-  } catch (_) {
-    app[failedKey] = true;
-    updatePrompt("⚠️ 圣诞视频播放受限，请刷新页面后重试");
+  } catch (err) {
+    console.warn("特效视频播放异常:", err);
   }
 }
 
@@ -940,39 +929,36 @@ function bindEvents() {
   });
 
   const markGiftReady = () => {
+    if (app.giftReady) return;
     app.giftReady = true;
     app.giftVideoFailed = false;
-    if (app.state === STATE.PLAYING_GIFT) {
+    if (app.state === STATE.PLAYING_GIFT && giftVideo.paused) {
       giftVideo.currentTime = 0;
       playEffectVideo(giftVideo, "giftReady", "giftVideoFailed");
       updatePrompt("✨ 圣诞礼遇演出中！“哇”一声张嘴，触发圣诞元素大迸发");
     }
   };
   const markBurstReady = () => {
+    if (app.burstReady) return;
     app.burstReady = true;
     app.burstVideoFailed = false;
-    if (app.state === STATE.PLAYING_BURST) {
+    if (app.state === STATE.PLAYING_BURST && burstVideo.paused) {
       burstVideo.currentTime = 0;
       playEffectVideo(burstVideo, "burstReady", "burstVideoFailed");
     }
   };
 
-  giftVideo.addEventListener("loadeddata", markGiftReady);
-  giftVideo.addEventListener("canplay", markGiftReady);
+  giftVideo.addEventListener("loadeddata", markGiftReady, { once: true });
   giftVideo.addEventListener("error", () => {
     app.giftVideoFailed = true;
   });
-  burstVideo.addEventListener("loadeddata", markBurstReady);
-  burstVideo.addEventListener("canplay", markBurstReady);
+  burstVideo.addEventListener("loadeddata", markBurstReady, { once: true });
   burstVideo.addEventListener("error", () => {
     app.burstVideoFailed = true;
   });
 
-  // 兼容缓存命中或 loadeddata 早于事件绑定的情况。
   if (giftVideo.readyState >= 2) markGiftReady();
   if (burstVideo.readyState >= 2) markBurstReady();
-  giftVideo.load();
-  burstVideo.load();
 
   giftVideo.addEventListener("ended", () => {
     if (app.state === STATE.PLAYING_GIFT) triggerUnifiedExit();
